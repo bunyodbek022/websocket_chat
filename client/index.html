@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Socket Chat</title>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <style>
+    body { font-family: Arial; max-width: 600px; margin: 50px auto; }
+    #xabarlar { border: 1px solid #ccc; height: 300px; 
+                overflow-y: auto; padding: 10px; margin: 10px 0; }
+    input { padding: 8px; width: 70%; }
+    button { padding: 8px 16px; background: #4CAF50; 
+             color: white; border: none; cursor: pointer; }
+    .mening { color: blue; }
+    .boshqa { color: green; }
+    .info   { color: gray; font-style: italic; }
+  </style>
+</head>
+<body>
+
+  <h2>💬 Real-time Chat</h2>
+
+  <!-- Login -->
+  <div id="login">
+    <input id="ism" placeholder="Ismingiz..." />
+    <button onclick="kirish()">Kirish</button>
+  </div>
+
+  <!-- Chat -->
+  <div id="chat" style="display:none">
+    <div id="online">🟢 Online: 0</div>
+    <div id="xabarlar"></div>
+    <div id="typing" style="color:gray; height:20px"></div>
+    <input id="matn" placeholder="Xabar yozing..." 
+           oninput="yozmoqda()" 
+           onkeypress="if(event.key==='Enter') yuborish()" />
+    <button onclick="yuborish()">Yuborish</button>
+    <button onclick="onliklarKor()">👥 Onlinelar</button>
+  </div>
+
+  <script>
+    const socket = io('http://localhost:3000')
+let mening_id = null
+
+function kirish() {
+  const ism = document.getElementById('ism').value
+  if (!ism) return
+  socket.emit('join', ism)
+}
+
+function yuborish() {
+  const matn = document.getElementById('matn').value
+  if (!matn) return
+  socket.emit('xabar_yukor', matn)
+  document.getElementById('matn').value = ''
+}
+
+let typingTimer
+function yozmoqda() {
+  socket.emit('yozmoqda')
+  clearTimeout(typingTimer)
+  typingTimer = setTimeout(() => {
+    document.getElementById('typing').innerHTML = ''
+  }, 1500)
+}
+
+function onliklarKor() {
+  socket.emit('onlinelar')
+}
+
+// --- EVENTLAR ---
+
+socket.on('joined', (data) => {
+  mening_id = data.sizId  // ✅ ID ni saqlash
+  document.getElementById('login').style.display = 'none'
+  document.getElementById('chat').style.display = 'block'
+  qoshXabar(data.xabar, 'info')
+})
+
+socket.on('yangi_xabar', (data) => {
+  // ✅ socketId bo'yicha aniqlash
+  const tip = data.socketId === mening_id ? 'mening' : 'boshqa'
+  qoshXabar(`[${data.vaqt}] ${data.ism}: ${data.matn}`, tip)
+})
+
+socket.on('user_kirdi', (data) => {
+  qoshXabar(data.xabar, 'info')
+})
+
+socket.on('user_chiqdi', (data) => {
+  qoshXabar(data.xabar, 'info')
+})
+
+// ✅ Online sonni alohida event bilan yangilash
+socket.on('online_yangilandi', (son) => {
+  document.getElementById('online').innerHTML = `🟢 Online: ${son}`
+})
+
+socket.on('kimdir_yozmoqda', (data) => {
+  document.getElementById('typing').innerHTML = data.xabar
+})
+
+socket.on('onlinelar_royxati', (list) => {
+  qoshXabar(`👥 Online: ${list.join(', ')}`, 'info')
+})
+
+function qoshXabar(matn, tip) {
+  const div = document.getElementById('xabarlar')
+  div.innerHTML += `<p class="${tip}">${matn}</p>`
+  div.scrollTop = div.scrollHeight
+}
+  </script>
+</body>
+</html>
